@@ -23,6 +23,10 @@ function parseResponse(data: unknown): GlossToken[] | null {
 const LOCAL_CACHE_KEY = "vaani.llm.gloss.v1";
 const LOCAL_CACHE_MAX = 50;
 
+// The server gives up after 15 s. This is longer, so a reply that was paid for
+// still arrives, but a dead connection can't hold up the next sentence.
+const REPLY_TIMEOUT_MS = 20_000;
+
 type LocalCache = Record<string, GlossToken[]>;
 
 function loadLocalCache(): LocalCache {
@@ -57,12 +61,16 @@ export async function glossifyViaLlm(
   const cache = loadLocalCache();
   if (Object.hasOwn(cache, key)) return cache[key];
 
+  const controller = new AbortController();
+  const abort = () => controller.abort();
+  const timer = setTimeout(abort, REPLY_TIMEOUT_MS);
+  signal?.addEventListener("abort", abort);
   try {
     const res = await fetch("/api/glossify-llm", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ text }),
-      signal,
+      signal: controller.signal,
     });
     if (!res.ok) return null;
     const data = await res.json();
@@ -73,5 +81,8 @@ export async function glossifyViaLlm(
     return tokens;
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener("abort", abort);
   }
 }
