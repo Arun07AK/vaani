@@ -33,6 +33,13 @@ describe("glossify — 10 ISL sentence patterns", () => {
     expect(out[out.length - 1].nmm).toBe("neg");
   });
 
+  it("pattern 5: keeps the negation in 'is not …ing' sentences", () => {
+    const out = glossify("He is not eating rice");
+    expect(text(out)).toEqual(["HE", "RICE", "EAT", "NOT"]);
+    expect(out[out.length - 1].nmm).toBe("neg");
+    expect(text(glossify("We aren't coming"))).toEqual(["WE", "COME", "NOT"]);
+  });
+
   it("pattern 6: copular negation → ADJ/NOUN + NOT with neg NMM", () => {
     const out = glossify("He is not a doctor");
     expect(text(out)).toEqual(["HE", "DOCTOR", "NOT"]);

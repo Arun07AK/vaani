@@ -251,19 +251,14 @@ export function glossify(input: string): GlossToken[] {
     return out;
   }
 
-  // PATTERN 5: verbal negation (non-copular) — "SUBJ don't VERB OBJ"
+  // PATTERN 5: verbal negation — "SUBJ don't VERB OBJ", "SUBJ is not VERBing OBJ"
   if (hasNeg && verb && !hasWH) {
-    const negIdx = labeled.findIndex((t) => t.role === "neg");
-    const prev = labeled[negIdx - 1];
-    const isCopularNeg = prev && COPULA.has(prev.word);
-    if (!isCopularNeg) {
-      const out: GlossToken[] = [];
-      if (subjTok) out.push(subjTok);
-      out.push(...objects());
-      out.push(tok(verb.gloss));
-      out.push(tok("NOT", "neg"));
-      return out;
-    }
+    const out: GlossToken[] = [];
+    if (subjTok) out.push(subjTok);
+    out.push(...objects());
+    out.push(tok(verb.gloss));
+    out.push(tok("NOT", "neg"));
+    return out;
   }
 
   // PATTERN 6: copular negation — "SUBJ is not ADJ/NOUN"
