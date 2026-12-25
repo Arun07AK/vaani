@@ -1,22 +1,24 @@
 "use client";
 
-import { z } from "zod";
 import type { GlossToken, NMM } from "./stores/pipeline";
 
-const llmResponseSchema = z
-  .object({
-    glossed: z.array(z.string()),
-    nmms: z.array(z.enum(["wh", "neg", "yn"]).nullable()),
-  })
-  .transform((d) => {
-    const tokens: GlossToken[] = d.glossed.map((text, i) => {
-      const nmm = d.nmms[i] ?? undefined;
-      const t: GlossToken = { text: text.toUpperCase() };
-      if (nmm) t.nmm = nmm as NMM;
-      return t;
-    });
-    return tokens;
+const isNmm = (v: unknown): v is NMM => v === "wh" || v === "neg" || v === "yn";
+
+/**
+ * Checks the reply from /api/glossify-llm and turns it into tokens, or returns
+ * null if it has the wrong shape. Written by hand because this is the only
+ * check the browser needs, and zod would add about 250 KB of script for it.
+ */
+function parseResponse(data: unknown): GlossToken[] | null {
+  const { glossed, nmms } = (data ?? {}) as { glossed?: unknown; nmms?: unknown };
+  if (!Array.isArray(glossed) || !glossed.every((g) => typeof g === "string")) return null;
+  if (!Array.isArray(nmms) || !nmms.every((n) => n === null || isNmm(n))) return null;
+  return glossed.map((text: string, i) => {
+    const t: GlossToken = { text: text.toUpperCase() };
+    if (nmms[i]) t.nmm = nmms[i];
+    return t;
   });
+}
 
 const LOCAL_CACHE_KEY = "vaani.llm.gloss.v1";
 const LOCAL_CACHE_MAX = 50;
@@ -64,11 +66,11 @@ export async function glossifyViaLlm(
     });
     if (!res.ok) return null;
     const data = await res.json();
-    const parsed = llmResponseSchema.safeParse(data);
-    if (!parsed.success) return null;
-    cache[key] = parsed.data;
+    const tokens = parseResponse(data);
+    if (!tokens) return null;
+    cache[key] = tokens;
     saveLocalCache(cache);
-    return parsed.data;
+    return tokens;
   } catch {
     return null;
   }
