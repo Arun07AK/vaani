@@ -46,6 +46,16 @@ describe("glossify — 10 ISL sentence patterns", () => {
     expect(out[out.length - 1].nmm).toBe("neg");
   });
 
+  it("patterns 2 and 6: keep a subject that is not a pronoun", () => {
+    expect(text(glossify("My mother is happy"))).toEqual(["MY", "MOTHER", "HAPPY"]);
+    expect(text(glossify("The water is cold"))).toEqual(["WATER", "COLD"]);
+    expect(text(glossify("The water is very cold"))).toEqual(["WATER", "COLD"]);
+    expect(text(glossify("Is the water cold?"))).toEqual(["WATER", "COLD"]);
+    const out = glossify("The water is not cold");
+    expect(text(out)).toEqual(["WATER", "COLD", "NOT"]);
+    expect(out[out.length - 1].nmm).toBe("neg");
+  });
+
   it("pattern 7: WH-identification → NP + WH with wh NMM", () => {
     const out = glossify("What is your name?");
     expect(text(out)).toEqual(["YOUR", "NAME", "WHAT"]);
