@@ -5,6 +5,7 @@ import { glossify } from "./glossify";
 import { glossifyViaLlm } from "./glossifyLlm";
 import { loadLexicon, resolveSign } from "./lexicon";
 import { loadCaptureManifest, lookupCapture } from "./captureLookup";
+import { loadClip } from "./capturePlayer";
 import { decompositionFor } from "./signDecomposition";
 import { canFingerspell, fingerspellWord } from "./fingerspelling";
 import { compositionFingerprint } from "./signCompose";
@@ -303,6 +304,13 @@ export function useTranscriptPipeline(): void {
       // Always use the capture queue now — it handles mocap, composition,
       // fingerspelling, AND pose-preset fallback all through a single path.
       enqueueCapture(deduped);
+      // Fetch the clips ahead of time. A sign's clock starts when its turn
+      // comes, so a clip that only starts downloading then loses its opening
+      // movement. The first one goes alone, because it is needed right away.
+      const clips = deduped.flatMap((item) => item.captureUrl ?? []);
+      if (clips.length > 0) {
+        void loadClip(clips[0]).then(() => clips.slice(1).forEach((url) => loadClip(url)));
+      }
 
       const engine: Engine = anyMocap
         ? "mocap"
