@@ -79,7 +79,7 @@ Evaluation lens: Friction Thesis (reduce the cost of action). Do NOT expand into
 
 ### 4.1 Stack (final)
 
-- **Next.js 16.2.4** (app router, `/app`), **React 19.2**, TypeScript strict.
+- **Next.js 16.5.3** (app router, `/app`), **React 19.2**, TypeScript strict.
 - **Tailwind CSS 4** + **shadcn/ui** (Button + utils shipped; add `card, input, textarea, toast` via `bunx --bun shadcn@latest add`).
 - **Three.js 0.184** + **@react-three/fiber 9.6** + **@react-three/drei 10.7**.
 - **OpenAI SDK 6.34** (Whisper server-side transcription).
