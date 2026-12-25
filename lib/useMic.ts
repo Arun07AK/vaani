@@ -39,6 +39,9 @@ export function useMic(getLang?: LangGetter): UseMicResult {
   const chunksRef = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const mimeRef = useRef<string | undefined>(undefined);
+  // Bumped by every press and release. A press whose number is out of date by
+  // the time the browser grants the mic was already released.
+  const pressRef = useRef(0);
   const getLangRef = useRef<LangGetter | undefined>(getLang);
   getLangRef.current = getLang;
 
@@ -95,8 +98,13 @@ export function useMic(getLang?: LangGetter): UseMicResult {
       return;
     }
     setError(null);
+    const press = ++pressRef.current;
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      if (press !== pressRef.current) {
+        stream.getTracks().forEach((t) => t.stop());
+        return;
+      }
       streamRef.current = stream;
       const mime = pickMime();
       mimeRef.current = mime;
@@ -123,16 +131,23 @@ export function useMic(getLang?: LangGetter): UseMicResult {
       const msg = err instanceof Error ? err.message : "microphone permission denied";
       setError(msg);
       setStoreError(msg);
-      cleanup();
+      if (press === pressRef.current) cleanup();
     }
   }, [supported, cleanup, upload, setStoreRecording, setStoreError]);
 
   const stop = useCallback(() => {
+    pressRef.current += 1;
     const rec = recorderRef.current;
     if (rec && rec.state !== "inactive") rec.stop();
   }, []);
 
-  useEffect(() => () => cleanup(), [cleanup]);
+  useEffect(
+    () => () => {
+      pressRef.current += 1;
+      cleanup();
+    },
+    [cleanup],
+  );
 
   return { isRecording, isBusy, error, start, stop, supported };
 }

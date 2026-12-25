@@ -33,9 +33,26 @@ describe("glossify — 10 ISL sentence patterns", () => {
     expect(out[out.length - 1].nmm).toBe("neg");
   });
 
+  it("pattern 5: keeps the negation in 'is not …ing' sentences", () => {
+    const out = glossify("He is not eating rice");
+    expect(text(out)).toEqual(["HE", "RICE", "EAT", "NOT"]);
+    expect(out[out.length - 1].nmm).toBe("neg");
+    expect(text(glossify("We aren't coming"))).toEqual(["WE", "COME", "NOT"]);
+  });
+
   it("pattern 6: copular negation → ADJ/NOUN + NOT with neg NMM", () => {
     const out = glossify("He is not a doctor");
     expect(text(out)).toEqual(["HE", "DOCTOR", "NOT"]);
+    expect(out[out.length - 1].nmm).toBe("neg");
+  });
+
+  it("patterns 2 and 6: keep a subject that is not a pronoun", () => {
+    expect(text(glossify("My mother is happy"))).toEqual(["MY", "MOTHER", "HAPPY"]);
+    expect(text(glossify("The water is cold"))).toEqual(["WATER", "COLD"]);
+    expect(text(glossify("The water is very cold"))).toEqual(["WATER", "COLD"]);
+    expect(text(glossify("Is the water cold?"))).toEqual(["WATER", "COLD"]);
+    const out = glossify("The water is not cold");
+    expect(text(out)).toEqual(["WATER", "COLD", "NOT"]);
     expect(out[out.length - 1].nmm).toBe("neg");
   });
 
@@ -71,5 +88,14 @@ describe("glossify — 10 ISL sentence patterns", () => {
 
   it("no NMMs are added when not needed", () => {
     expect(nmms(glossify("I eat rice"))).toEqual([null, null, null]);
+  });
+
+  it("keeps the negation when the apostrophe is curly", () => {
+    expect(glossify("I don’t want water")).toEqual(glossify("I don't want water"));
+    expect(text(glossify("I don’t want water"))).toEqual(["I", "WATER", "WANT", "NOT"]);
+  });
+
+  it("treats words that match built-in object keys as plain nouns", () => {
+    expect(text(glossify("constructor"))).toEqual(["CONSTRUCTOR"]);
   });
 });

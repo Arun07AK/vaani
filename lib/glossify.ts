@@ -88,6 +88,8 @@ const NEG_SET = new Set(["not", "no"]);
 function normalize(input: string): string[] {
   return input
     .toLowerCase()
+    // Phone keyboards and pasted text use curly apostrophes ("don’t").
+    .replace(/[‘’]/g, "'")
     .replace(/[?.!,;:]/g, "")
     .replace(/won't/g, "will not")
     .replace(/can't/g, "cannot")
@@ -123,12 +125,12 @@ type Role =
   | "noun";
 
 function classify(word: string): Role {
-  if (WH_WORDS[word]) return "wh";
-  if (TIME_WORDS[word]) return "time";
+  if (Object.hasOwn(WH_WORDS, word)) return "wh";
+  if (Object.hasOwn(TIME_WORDS, word)) return "time";
   if (NEG_SET.has(word)) return "neg";
-  if (PRONOUN[word]) return "pronoun";
-  if (VERB_LEMMA[word]) return "verb";
-  if (NUMBER_WORD[word]) return "number";
+  if (Object.hasOwn(PRONOUN, word)) return "pronoun";
+  if (Object.hasOwn(VERB_LEMMA, word)) return "verb";
+  if (Object.hasOwn(NUMBER_WORD, word)) return "number";
   if (ADJECTIVES.has(word)) return "adjective";
   if (AUX_STOPWORDS.has(word)) return "aux";
   return "noun";
@@ -180,7 +182,10 @@ export function glossify(input: string): GlossToken[] {
   const wh = labeled.find((t) => t.role === "wh");
   const time = labeled.find((t) => t.role === "time");
   const num = labeled.find((t) => t.role === "number");
-  const adj = labeled.find((t) => t.role === "adjective");
+  const isAdj = (t: LabeledTok) => t.role === "adjective";
+  const copulaAt = labeled.findIndex((t) => COPULA.has(t.word));
+  // In "my old mother is happy" the statement is HAPPY, not OLD.
+  const adj = labeled.slice(copulaAt + 1).find(isAdj) ?? labeled.find(isAdj);
   const neg = labeled.find((t) => t.role === "neg");
 
   const hasWH = !!wh;
@@ -206,8 +211,8 @@ export function glossify(input: string): GlossToken[] {
   }
   // Unused helper above retained for clarity; inline below.
 
-  function objects(): GlossToken[] {
-    return labeled
+  function objects(from = labeled): GlossToken[] {
+    return from
       .filter((t) => {
         if (t.isSubject) return false;
         if (t.isMainVerb) return false;
@@ -223,6 +228,12 @@ export function glossify(input: string): GlossToken[] {
   }
 
   const subjTok = subj ? tok(subj.gloss) : null;
+
+  // SUBJ of "SUBJ is ADJ" when it is not a pronoun: "my mother", "the water".
+  // In a question ("is the water cold") it stands between the two.
+  function nounSubject(): GlossToken[] {
+    return objects(labeled.slice(0, copulaAt > 0 ? copulaAt : labeled.indexOf(adj!)));
+  }
 
   // PATTERN 7: WH-identification — first word is WH, clause uses copula, no main verb
   if (hasWH && firstWord && WH_WORDS[firstWord]) {
@@ -249,26 +260,21 @@ export function glossify(input: string): GlossToken[] {
     return out;
   }
 
-  // PATTERN 5: verbal negation (non-copular) — "SUBJ don't VERB OBJ"
+  // PATTERN 5: verbal negation — "SUBJ don't VERB OBJ", "SUBJ is not VERBing OBJ"
   if (hasNeg && verb && !hasWH) {
-    const negIdx = labeled.findIndex((t) => t.role === "neg");
-    const prev = labeled[negIdx - 1];
-    const isCopularNeg = prev && COPULA.has(prev.word);
-    if (!isCopularNeg) {
-      const out: GlossToken[] = [];
-      if (subjTok) out.push(subjTok);
-      out.push(...objects());
-      out.push(tok(verb.gloss));
-      out.push(tok("NOT", "neg"));
-      return out;
-    }
+    const out: GlossToken[] = [];
+    if (subjTok) out.push(subjTok);
+    out.push(...objects());
+    out.push(tok(verb.gloss));
+    out.push(tok("NOT", "neg"));
+    return out;
   }
 
   // PATTERN 6: copular negation — "SUBJ is not ADJ/NOUN"
   if (hasNeg && !verb && !hasWH) {
     const out: GlossToken[] = [];
     if (subjTok) out.push(subjTok);
-    if (adj) out.push(tok(adj.gloss));
+    if (adj) out.push(...nounSubject(), tok(adj.gloss));
     else out.push(...objects());
     out.push(tok("NOT", "neg"));
     return out;
@@ -315,7 +321,7 @@ export function glossify(input: string): GlossToken[] {
   if (adj && !verb) {
     const out: GlossToken[] = [];
     if (subjTok) out.push(subjTok);
-    out.push(tok(adj.gloss));
+    out.push(...nounSubject(), tok(adj.gloss));
     return out;
   }
 

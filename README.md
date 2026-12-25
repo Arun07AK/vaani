@@ -11,7 +11,7 @@ Real-time **Indian Sign Language** translator. Speech (English or Hindi) in, a 3
 - Chrome extension in action — https://youtu.be/NP_Ad4kkmSY
 - Motion-capture training toolkit (built from scratch) — https://youtu.be/wFh8U9Rtheg
 
-**UI preview (no translation without your own key):** https://vaani-gold.vercel.app
+**Live preview (English with simpler grammar; everything else needs your own key):** https://vaani-gold.vercel.app
 
 ---
 
@@ -28,15 +28,15 @@ Under the hood:
 - **Whisper-1** transcribes the audio (auto-detects EN / HI)
 - **GPT-4.1** with a strict JSON schema applies ISL grammar — topic-comment reordering, SOV, WH-final, NEG-final, raised-brow non-manual markers on questions
 - **3-tier resolver** per gloss: real mocap → procedural composition → letter-by-letter fingerspelling
-- **VRM rig** with 44 bones + 15 facial morph targets driven independently at 60 fps (React Three Fiber)
+- **VRM rig** with 44 bones driven independently at 60 fps, plus a head tilt on questions and a head shake on negation (React Three Fiber)
 - The motion-capture toolkit (`/tools/capture`) was built from scratch with MediaPipe + Kalidokit — no licensed animation dataset
 
 
 ---
 
-## ⚠ Testing requires your own OpenAI API key
+## ⚠ Full translation requires your own OpenAI API key
 
-The translation pipeline makes two paid API calls per sentence — **Whisper-1** for transcription and **GPT-4.1** for ISL grammar. The live deployment at vaani-gold.vercel.app **does not** have an API key attached any more, so the UI loads but pressing the mic or typing a sentence returns `OPENAI_API_KEY not set on server`. This is intentional — API keys cost money and leaving one on a public demo lets strangers run up the bill.
+The full pipeline makes two paid API calls per sentence — **Whisper-1** for transcription and **GPT-4.1** for ISL grammar. The live deployment at vaani-gold.vercel.app **does not** have an API key attached any more. English sentences are still signed there, typed or spoken in a browser with its own speech recognition such as Chrome, using the simpler built-in grammar rules (`lib/glossify.ts`) in place of GPT-4.1. The Chrome extension, and the mic in other browsers, get `OPENAI_API_KEY not set on server`. This is intentional — API keys cost money and leaving one on a public demo lets strangers run up the bill.
 
 **To actually try VAANI hands-on:**
 
@@ -61,7 +61,7 @@ The translation pipeline makes two paid API calls per sentence — **Whisper-1**
 
 ## Running it locally
 
-Prereqs: **Node 20** (via `nvm use 20`), **Bun 1.3**, and an OpenAI API key.
+Prereqs: **Node 20** (via `nvm use 20`), **Bun 1.3**, and an OpenAI API key (without one, see the note above).
 
 ```bash
 git clone https://github.com/Arun07AK/vaani.git
@@ -79,7 +79,7 @@ bun run dev
 
 ```bash
 bun run typecheck      # tsc --noEmit
-bun run test           # vitest — 12/12 grammar tests
+bun run test           # vitest
 bun run build          # production build
 vercel deploy --prod   # deploy to your own Vercel (needs OPENAI_API_KEY in Vercel env)
 ```
@@ -122,7 +122,7 @@ mic / tab audio
         2. phonological composition (116 words · handshape + palm + location + movement)
         3. fingerspelling          (ISL one-handed alphabet · 26 letters)
     → capture queue (zustand)
-    → VRMAvatar — 44 bones + 15 ARKit morphs per frame · 60 fps
+    → VRMAvatar — 44 bones per frame · 60 fps
 ```
 
 ---
@@ -134,7 +134,7 @@ mic / tab audio
 | `app/` | Next.js app — `/` is the main web app, `/embed` is the headless variant the Chrome extension iframes |
 | `app/api/` | `transcribe` (Whisper) and `glossify-llm` (GPT-4.1) route handlers |
 | `app/_components/` | `AvatarStage`, `VRMAvatar`, `MicControl`, `GlossOverlay`, `TopRule`, `AvatarCell` |
-| `lib/` | Grammar (`glossify.ts` + 12 tests), decomposition (`signDecomposition.ts`), resolver (`useTranscriptPipeline.ts`), primitives (`handshapes`, `locations`, `palmOrientations`, `movements`, `signCompose`), stores (`stores/pipeline.ts`) |
+| `lib/` | Grammar (`glossify.ts` + tests), decomposition (`signDecomposition.ts`), resolver (`useTranscriptPipeline.ts`), primitives (`handshapes`, `locations`, `palmOrientations`, `movements`, `signCompose`), stores (`stores/pipeline.ts`) |
 | `public/signs/captures/` | 14 mocap-captured JSON sign clips + `manifest.json` |
 | `public/avatars/vaani.vrm` | VRM 1.0 humanoid rig |
 | `vaani-ext/` | Chrome MV3 extension — `popup.html`, `background.js`, `offscreen.js`, `pip.html`, `pip.js`, `manifest.json` |

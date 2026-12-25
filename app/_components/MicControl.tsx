@@ -36,10 +36,9 @@ export default function MicControl() {
     if (!supported || isBusy) return;
     void start();
   };
-  const handleMicUp = () => {
-    if (!isRecording) return;
-    stop();
-  };
+  // Always passed on: recording may not have started yet, because the browser
+  // is still asking for permission.
+  const handleMicUp = () => stop();
 
   const placeholder =
     lang === "hi-IN"

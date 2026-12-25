@@ -14,9 +14,9 @@ This file is the canonical record of who contributed to VAANI and in what capaci
 - **Web application** (Next.js 16 + React 19, `app/`)
 - **Chrome MV3 extension** (`vaani-ext/` — popup, background service worker, offscreen audio capture, floating PiP window)
 - **Backend API routes** — `/api/transcribe` (OpenAI Whisper integration) and `/api/glossify-llm` (GPT-4.1 with strict JSON-schema ISL grammar engine)
-- **ISL grammar engine** — topic-comment reordering, SOV transform, WH-final, NEG-final, time-fronting rules (`lib/glossify.ts` + 12 Vitest tests)
+- **ISL grammar engine** — topic-comment reordering, SOV transform, WH-final, NEG-final, time-fronting rules (`lib/glossify.ts` + Vitest tests)
 - **116-entry phonological decomposition dictionary** (`lib/signDecomposition.ts`) — each gloss authored as handshape + palm orientation + body location + movement modulator
-- **VRM avatar rigging** — 44 bones + 15 ARKit facial morph targets driven independently at 60 fps (`app/_components/VRMAvatar.tsx`)
+- **VRM avatar rigging** — 44 bones driven independently at 60 fps (`app/_components/VRMAvatar.tsx`)
 - **Motion-capture toolkit** — built from scratch using MediaPipe Holistic + Kalidokit; produced 14 authored sign clips from ISLRTC reference material (`/tools/capture`)
 - **3-tier resolution cascade** — mocap → phonological composition → ISL fingerspelling fallback (`lib/useTranscriptPipeline.ts`)
 - **Design system** — 5-color palette, typography stack (Inter + JetBrains Mono + Noto Sans Devanagari), CSS tokens, all UI components

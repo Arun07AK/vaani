@@ -14,19 +14,29 @@ export type CaptureClip = {
   createdAt?: string;
 };
 
-const clipCache = new Map<string, CaptureClip>();
+const clipCache = new Map<string, Promise<CaptureClip | null>>();
 
-/** Fetch and memoize a capture clip JSON. Returns null on failure. */
-export async function loadClip(url: string): Promise<CaptureClip | null> {
+/**
+ * Fetch and memoize a capture clip JSON. Returns null on failure. Callers that
+ * ask while the clip is still downloading share that download.
+ */
+export function loadClip(url: string): Promise<CaptureClip | null> {
   const hit = clipCache.get(url);
   if (hit) return hit;
+  const pending = fetchClip(url).then((clip) => {
+    if (!clip) clipCache.delete(url); // let the next use try again
+    return clip;
+  });
+  clipCache.set(url, pending);
+  return pending;
+}
+
+async function fetchClip(url: string): Promise<CaptureClip | null> {
   try {
     const res = await fetch(url, { cache: "force-cache" });
     if (!res.ok) return null;
     const clip = (await res.json()) as CaptureClip;
-    if (!clip.frames?.length) return null;
-    clipCache.set(url, clip);
-    return clip;
+    return clip.frames?.length ? clip : null;
   } catch {
     return null;
   }

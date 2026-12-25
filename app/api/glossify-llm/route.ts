@@ -1,11 +1,13 @@
 import OpenAI from "openai";
 import { NextResponse } from "next/server";
 import { z } from "zod";
+import { readBody, refuse } from "@/lib/paidRouteGuard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const LLM_TIMEOUT_MS = 15_000;
+const MAX_BODY_BYTES = 16 * 1024; // plenty for 500 characters in any script
 // gpt-4.1 accepts a temperature knob (gpt-5-mini does not), so we can crank
 // determinism up and stamp out the LLM-drift-to-numerics/punctuation problem
 // that was hitting tier-4 silent idle in the pipeline. Warm latency is ~2-3 s,
@@ -135,9 +137,16 @@ export async function POST(request: Request) {
     );
   }
 
+  const refused = refuse(request, "glossify-llm");
+  if (refused) return refused;
+
   let body: RequestBody;
   try {
-    body = (await request.json()) as RequestBody;
+    const raw = await readBody(request, MAX_BODY_BYTES);
+    if (!raw) {
+      return NextResponse.json({ error: "text too long (max 500)" }, { status: 413 });
+    }
+    body = JSON.parse(await raw.text()) as RequestBody;
   } catch {
     return NextResponse.json({ error: "invalid JSON body" }, { status: 400 });
   }
