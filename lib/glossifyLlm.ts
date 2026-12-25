@@ -53,7 +53,7 @@ export async function glossifyViaLlm(
 ): Promise<GlossToken[] | null> {
   const key = text.trim().toLowerCase();
   const cache = loadLocalCache();
-  if (cache[key]) return cache[key];
+  if (Object.hasOwn(cache, key)) return cache[key];
 
   try {
     const res = await fetch("/api/glossify-llm", {

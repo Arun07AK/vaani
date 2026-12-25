@@ -72,4 +72,13 @@ describe("glossify — 10 ISL sentence patterns", () => {
   it("no NMMs are added when not needed", () => {
     expect(nmms(glossify("I eat rice"))).toEqual([null, null, null]);
   });
+
+  it("keeps the negation when the apostrophe is curly", () => {
+    expect(glossify("I don’t want water")).toEqual(glossify("I don't want water"));
+    expect(text(glossify("I don’t want water"))).toEqual(["I", "WATER", "WANT", "NOT"]);
+  });
+
+  it("treats words that match built-in object keys as plain nouns", () => {
+    expect(text(glossify("constructor"))).toEqual(["CONSTRUCTOR"]);
+  });
 });

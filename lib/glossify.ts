@@ -88,6 +88,8 @@ const NEG_SET = new Set(["not", "no"]);
 function normalize(input: string): string[] {
   return input
     .toLowerCase()
+    // Phone keyboards and pasted text use curly apostrophes ("don’t").
+    .replace(/[‘’]/g, "'")
     .replace(/[?.!,;:]/g, "")
     .replace(/won't/g, "will not")
     .replace(/can't/g, "cannot")
@@ -123,12 +125,12 @@ type Role =
   | "noun";
 
 function classify(word: string): Role {
-  if (WH_WORDS[word]) return "wh";
-  if (TIME_WORDS[word]) return "time";
+  if (Object.hasOwn(WH_WORDS, word)) return "wh";
+  if (Object.hasOwn(TIME_WORDS, word)) return "time";
   if (NEG_SET.has(word)) return "neg";
-  if (PRONOUN[word]) return "pronoun";
-  if (VERB_LEMMA[word]) return "verb";
-  if (NUMBER_WORD[word]) return "number";
+  if (Object.hasOwn(PRONOUN, word)) return "pronoun";
+  if (Object.hasOwn(VERB_LEMMA, word)) return "verb";
+  if (Object.hasOwn(NUMBER_WORD, word)) return "number";
   if (ADJECTIVES.has(word)) return "adjective";
   if (AUX_STOPWORDS.has(word)) return "aux";
   return "noun";
