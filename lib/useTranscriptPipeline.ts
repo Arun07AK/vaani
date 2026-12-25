@@ -109,22 +109,6 @@ export function useTranscriptPipeline(): void {
     if (!transcript) return;
     const controller = new AbortController();
     let cancelled = false;
-    // #region agent log
-    const _runStartedAt = Date.now();
-    try {
-      fetch('http://127.0.0.1:7391/ingest/0ca204d3-54b2-4929-9009-05fc8cd40158', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '3103cc' },
-        body: JSON.stringify({
-          sessionId: '3103cc',
-          location: 'useTranscriptPipeline.ts:effect',
-          message: 'pipeline RUN start',
-          data: { transcript: transcript.slice(0, 120), len: transcript.length },
-          timestamp: _runStartedAt,
-        }),
-      }).catch(() => {});
-    } catch {}
-    // #endregion
 
     const run = async () => {
       setGenerating(true);
@@ -339,21 +323,6 @@ export function useTranscriptPipeline(): void {
       cancelled = true;
       controller.abort();
       setGenerating(false);
-      // #region agent log
-      try {
-        fetch('http://127.0.0.1:7391/ingest/0ca204d3-54b2-4929-9009-05fc8cd40158', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'X-Debug-Session-Id': '3103cc' },
-          body: JSON.stringify({
-            sessionId: '3103cc',
-            location: 'useTranscriptPipeline.ts:cleanup',
-            message: 'pipeline ABORTED (new transcript or unmount)',
-            data: { aborted_transcript: transcript.slice(0, 80), elapsedMs: Date.now() - _runStartedAt },
-            timestamp: Date.now(),
-          }),
-        }).catch(() => {});
-      } catch {}
-      // #endregion
     };
   }, [
     transcript,
