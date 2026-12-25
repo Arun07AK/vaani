@@ -110,6 +110,7 @@ function RobotAvatar({
  */
 export default function FallbackAvatar({
   glbUrl,
+  onReady,
   onNames,
   currentSign,
   active,
@@ -117,12 +118,15 @@ export default function FallbackAvatar({
   crossfadeSec,
 }: {
   glbUrl: string | null;
+  onReady: () => void;
   onNames: (names: string[]) => void;
   currentSign: CurrentSign;
   active: boolean;
   nmm?: GlossToken["nmm"];
   crossfadeSec: number;
 }) {
+  useEffect(() => onReady(), [onReady]);
+
   return (
     <>
       {glbUrl ? (

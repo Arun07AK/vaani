@@ -1,6 +1,6 @@
 "use client";
 
-import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useMemo, useState } from "react";
 import { Canvas } from "@react-three/fiber";
 import { OrbitControls, Stars } from "@react-three/drei";
 import { useCaptureQueue, useSignQueue } from "@/lib/stores/pipeline";
@@ -25,6 +25,7 @@ type AvatarMode = "loading" | "vrm" | "glb" | "placeholder";
 
 function AvatarContent({
   mode,
+  onReady,
   onNames,
   currentSign,
   captureClip,
@@ -35,6 +36,7 @@ function AvatarContent({
   crossfadeSec,
 }: {
   mode: AvatarMode;
+  onReady: () => void;
   onNames: (names: string[]) => void;
   currentSign: CurrentSign;
   captureClip: CaptureClip | null;
@@ -53,6 +55,7 @@ function AvatarContent({
         captureComposition={captureComposition}
         captureElapsedSec={captureElapsedSec}
         captureNmm={captureNmm}
+        onReady={onReady}
       />
     );
   }
@@ -60,6 +63,7 @@ function AvatarContent({
   return (
     <FallbackAvatar
       glbUrl={mode === "glb" ? AVATAR_URL : null}
+      onReady={onReady}
       onNames={onNames}
       currentSign={currentSign}
       active={!!currentSign || !!captureClip}
@@ -77,6 +81,12 @@ export default function AvatarStage() {
   const [currentSign, setCurrentSign] = useState<CurrentSign>(null);
   const [captureClip, setCaptureClip] = useState<CaptureClip | null>(null);
   const [captureElapsedSec, setCaptureElapsedSec] = useState(0);
+  // When the avatar (or its fallback) had loaded. Signs wait for this.
+  const [avatarReadyAt, setAvatarReadyAt] = useState<number | null>(null);
+  const onAvatarReady = useCallback(
+    () => setAvatarReadyAt((at) => at ?? performance.now()),
+    [],
+  );
 
   const current = useSignQueue((s) => s.current);
   const advance = useSignQueue((s) => s.advance);
@@ -136,6 +146,7 @@ export default function AvatarStage() {
       setCaptureElapsedSec(0);
       return;
     }
+    if (avatarReadyAt === null) return;
     let cancelled = false;
     let raf = 0;
     let timer: ReturnType<typeof setTimeout> | null = null;
@@ -147,7 +158,8 @@ export default function AvatarStage() {
       if (cancelled) return;
       setCaptureClip(clip);
       const duration = clip?.durationMs ?? captureCurrent.durationMs ?? DEFAULT_CAPTURE_DURATION_MS;
-      const startedAt = captureStartedAt ?? performance.now();
+      // A sign that had to wait for the avatar starts when the avatar appears.
+      const startedAt = Math.max(captureStartedAt ?? performance.now(), avatarReadyAt);
       const tick = () => {
         if (cancelled) return;
         setCaptureElapsedSec((performance.now() - startedAt) / 1000);
@@ -163,7 +175,7 @@ export default function AvatarStage() {
       if (raf) cancelAnimationFrame(raf);
       if (timer) clearTimeout(timer);
     };
-  }, [captureCurrent, captureStartedAt, captureAdvance]);
+  }, [captureCurrent, captureStartedAt, captureAdvance, avatarReadyAt]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -200,6 +212,7 @@ export default function AvatarStage() {
         <Suspense fallback={null}>
           <AvatarContent
             mode={mode}
+            onReady={onAvatarReady}
             onNames={setClipNames}
             currentSign={currentSign}
             captureClip={captureClip}
