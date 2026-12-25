@@ -1,15 +1,8 @@
 "use client";
 
-import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import { Canvas, useFrame } from "@react-three/fiber";
-import {
-  Environment,
-  OrbitControls,
-  Stars,
-  useAnimations,
-  useGLTF,
-} from "@react-three/drei";
-import { Group, AnimationAction, LoopOnce } from "three";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Canvas } from "@react-three/fiber";
+import { OrbitControls, Stars } from "@react-three/drei";
 import { useCaptureQueue, useSignQueue } from "@/lib/stores/pipeline";
 import { loadLexicon, resolveSign, type SignEntry } from "@/lib/lexicon";
 import type { GlossToken } from "@/lib/stores/pipeline";
@@ -17,9 +10,10 @@ import { loadClip, type CaptureClip } from "@/lib/capturePlayer";
 import type { SignComposition } from "@/lib/signCompose";
 import VRMAvatar from "./VRMAvatar";
 
+const FallbackAvatar = lazy(() => import("./FallbackAvatar"));
+
 const AVATAR_URL = "/avatars/vaani.glb";
 const VRM_URL = "/avatars/vaani.vrm";
-const LOOPING_CLIPS = new Set(["Idle", "Walking", "Running", "Dance"]);
 const DEFAULT_CAPTURE_DURATION_MS = 1400;
 
 type CurrentSign = {
@@ -27,92 +21,7 @@ type CurrentSign = {
   entry: SignEntry;
 } | null;
 
-function PlaceholderAvatar({
-  active,
-  nmm,
-}: {
-  active: boolean;
-  nmm?: GlossToken["nmm"];
-}) {
-  const ref = useRef<Group>(null);
-  useFrame((_, dt) => {
-    if (ref.current) ref.current.rotation.y += dt * (active ? 1.5 : 0.3);
-  });
-  const headColor = active ? "#f472b6" : "#7c3aed";
-  const bodyColor =
-    nmm === "wh" ? "#fbbf24" : nmm === "neg" ? "#ef4444" : "#4338ca";
-  return (
-    <group ref={ref}>
-      <mesh position={[0, 1.5, 0]}>
-        <sphereGeometry args={[0.3, 32, 32]} />
-        <meshStandardMaterial color={headColor} roughness={0.3} />
-      </mesh>
-      <mesh position={[0, 0.6, 0]}>
-        <capsuleGeometry args={[0.3, 1.4, 4, 16]} />
-        <meshStandardMaterial color={bodyColor} roughness={0.5} />
-      </mesh>
-      <mesh position={[0, -0.5, 0]} rotation={[-Math.PI / 2, 0, 0]}>
-        <ringGeometry args={[0.8, 1.2, 32]} />
-        <meshStandardMaterial color="#1e1b4b" roughness={0.9} />
-      </mesh>
-    </group>
-  );
-}
-
-function RobotAvatar({
-  onReady,
-  currentSign,
-  crossfadeSec,
-}: {
-  onReady: (names: string[]) => void;
-  currentSign: CurrentSign;
-  crossfadeSec: number;
-}) {
-  const { scene, animations } = useGLTF(AVATAR_URL);
-  const { actions, names } = useAnimations(animations, scene);
-  const prevActionRef = useRef<AnimationAction | null>(null);
-  const idleActionRef = useRef<AnimationAction | null>(null);
-
-  useEffect(() => {
-    onReady(names);
-    const idle = actions["Idle"];
-    if (idle) {
-      idleActionRef.current = idle;
-      idle.reset().play();
-      prevActionRef.current = idle;
-    }
-  }, [actions, names, onReady]);
-
-  useEffect(() => {
-    if (!currentSign) {
-      const idle = idleActionRef.current;
-      const prev = prevActionRef.current;
-      if (idle && prev && prev !== idle) {
-        prev.fadeOut(crossfadeSec);
-        idle.reset().fadeIn(crossfadeSec).play();
-        prevActionRef.current = idle;
-      }
-      return;
-    }
-    const clipName = currentSign.entry.source;
-    const next = actions[clipName] ?? actions["Idle"];
-    if (!next) return;
-
-    const isLooping = LOOPING_CLIPS.has(clipName);
-    if (!isLooping) {
-      next.setLoop(LoopOnce, 1);
-      next.clampWhenFinished = true;
-    }
-    next.timeScale = currentSign.token.nmm === "neg" ? 1.15 : 1.0;
-
-    const prev = prevActionRef.current;
-    next.reset().fadeIn(crossfadeSec).play();
-    if (prev && prev !== next) prev.fadeOut(crossfadeSec);
-    prevActionRef.current = next;
-  }, [currentSign, actions, crossfadeSec]);
-
-  return <primitive object={scene} scale={0.55} position={[0, -1.2, 0]} />;
-}
+type AvatarMode = "loading" | "vrm" | "glb" | "placeholder";
 
 function AvatarContent({
   mode,
@@ -125,7 +34,7 @@ function AvatarContent({
   captureNmm,
   crossfadeSec,
 }: {
-  mode: "vrm" | "glb" | "placeholder";
+  mode: AvatarMode;
   onNames: (names: string[]) => void;
   currentSign: CurrentSign;
   captureClip: CaptureClip | null;
@@ -147,25 +56,21 @@ function AvatarContent({
       />
     );
   }
-  if (mode === "glb") {
-    return (
-      <RobotAvatar
-        onReady={onNames}
-        currentSign={currentSign}
-        crossfadeSec={crossfadeSec}
-      />
-    );
-  }
+  if (mode === "loading") return null;
   return (
-    <PlaceholderAvatar
+    <FallbackAvatar
+      glbUrl={mode === "glb" ? AVATAR_URL : null}
+      onNames={onNames}
+      currentSign={currentSign}
       active={!!currentSign || !!captureClip}
       nmm={captureNmm ?? currentSign?.token.nmm}
+      crossfadeSec={crossfadeSec}
     />
   );
 }
 
 export default function AvatarStage() {
-  const [mode, setMode] = useState<"vrm" | "glb" | "placeholder">("placeholder");
+  const [mode, setMode] = useState<AvatarMode>("loading");
   const [clipNames, setClipNames] = useState<string[]>([]);
   const [crossfadeMs, setCrossfadeMs] = useState(250);
   const [lexicon, setLexicon] = useState<Map<string, SignEntry> | null>(null);
@@ -304,7 +209,6 @@ export default function AvatarStage() {
             captureNmm={captureCurrent?.nmm}
             crossfadeSec={crossfadeMs / 1000}
           />
-          <Environment preset="city" />
         </Suspense>
         <OrbitControls
           enableZoom
@@ -364,5 +268,3 @@ export default function AvatarStage() {
     </div>
   );
 }
-
-useGLTF.preload(AVATAR_URL);
